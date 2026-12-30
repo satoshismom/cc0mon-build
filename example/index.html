@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>CC0mon Stadium</title>
+<link rel="stylesheet" href="./stadium.css">
+<canvas id="view" aria-label="The stadium"></canvas>
+<div id="fade"></div>
+
+<section id="pick" class="screen" hidden>
+  <h1>CC0mon <br>Stadium</h1>
+  <div class="chooser">
+    <button id="prev" class="arrow" aria-label="Previous trainer">◀</button>
+    <div id="who"><strong id="whoName"></strong><span id="whoEnergy"></span></div>
+    <button id="next" class="arrow" aria-label="Next trainer">▶</button>
+  </div>
+  <p id="bio"></p>
+  <div id="team" class="tiles" aria-label="Your team of six. Tap one to swap it"></div>
+  <div class="row">
+    <button id="all">All trainers</button>
+    <button id="shuffle">New team</button>
+    <button id="start" class="main">Walk in</button>
+  </div>
+</section>
+
+<section id="list" class="screen" hidden>
+  <div class="row"><input id="find" type="search" placeholder="Search" aria-label="Search by name or number"><select id="only" aria-label="Energy"><option value="">All energies</option></select><button id="shut">Back</button></div>
+  <div id="tiles" class="tiles"></div>
+</section>
+
+<section id="battle" class="screen" hidden>
+  <div id="themCard" class="card"><b></b><i></i><div class="bar"><span></span></div><div class="pips"></div></div>
+  <div id="youCard" class="card"><b></b><i></i><div class="bar"><span></span></div><div class="pips"></div></div>
+  <p id="say" role="status"></p>
+  <div id="moves"></div>
+</section>
+
+<section id="over" class="screen" hidden>
+  <h2 id="overText"></h2>
+  <div class="row"><button id="again" class="main">Play again</button></div>
+</section>
+
+<button id="sound" aria-pressed="true" aria-label="Sound">♪ on</button>
+<p id="note">Loading</p>
+
+<script type="importmap">{ "imports": { "three": "../kit/vendor/three.js" } }</script>
+<script type="module" src="./stadium.js"></script>
+<script>
+  if (location.protocol === 'file:' && !window.CC0MON_EMBED)
+    document.getElementById('note').textContent = 'This version needs a small local server. Open a terminal in the pack folder, run "python3 -m http.server" and go to http://localhost:8000/example/. Or open play-offline.html, which needs nothing.';
+</script>
+</html>

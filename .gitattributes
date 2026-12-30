@@ -1,0 +1,8 @@
+# Left out of the "Download ZIP" copy: files only the web page needs (smaller copies of the same models).
+/m export-ignore
+/web export-ignore
+/zips export-ignore
+/play.html export-ignore
+/thumbs.webp export-ignore
+/.nojekyll export-ignore
+/.gitattributes export-ignore

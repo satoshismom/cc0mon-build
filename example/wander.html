@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<!-- CC0mon Wander: the smallest useful game in the pack. Walk about as a trainer, meet CC0mon. CC0. -->
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CC0mon Wander</title>
+<link rel="stylesheet" href="./stadium.css">
+<canvas id="view" style="touch-action:none"></canvas><p id="note">Loading</p>
+<script type="importmap">{ "imports": { "three": "../kit/vendor/three.js" } }</script>
+<script type="module">
+import * as THREE from 'three';
+import { openPack, tickWobble } from '../kit/cc0mon.js';
+import { RetroScreen } from '../kit/retro-screen.js';
+
+const pack = await openPack('../'), pick = (l) => l[Math.floor(Math.random() * l.length)], SIZE = 26;
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('view') }), screen = new RetroScreen(renderer, { height: 260 });
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#120f24'); scene.fog = new THREE.Fog('#120f24', 9, 24);
+const camera = new THREE.PerspectiveCamera(45, 1, .1, 60);
+scene.add(new THREE.HemisphereLight('#cfd6ff', '#2b2338', 1.7)); const sun = new THREE.DirectionalLight('#ffe9c9', 2); sun.position.set(4, 7, 3); scene.add(sun);
+
+// ground and a few low poly trees and rocks
+const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { g.fillStyle = `hsl(${128 + Math.random() * 20} 34% ${15 + Math.random() * 7}%)`; g.fillRect(x, y, 1, 1); }
+const grass = new THREE.CanvasTexture(c); grass.magFilter = grass.minFilter = THREE.NearestFilter; grass.generateMipmaps = false; grass.wrapS = grass.wrapT = THREE.RepeatWrapping; grass.repeat.set(22, 22); grass.colorSpace = THREE.SRGBColorSpace;
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshLambertMaterial({ map: grass })); ground.rotation.x = -Math.PI / 2; scene.add(ground);
+const leaf = new THREE.MeshLambertMaterial({ color: '#2f6b4a', flatShading: true }), bark = new THREE.MeshLambertMaterial({ color: '#4a3528', flatShading: true }), stone = new THREE.MeshLambertMaterial({ color: '#5f5a72', flatShading: true });
+for (let i = 0; i < 60; i++) {
+  const a = Math.random() * 6.28, r = 6 + Math.random() * 26, t = new THREE.Group(); t.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); t.rotation.y = a; const s = 1 + Math.random();
+  if (i % 3) { const w = new THREE.Mesh(new THREE.CylinderGeometry(.16, .24, 1.2, 5), bark); w.position.y = .6; t.add(w); for (let k = 0; k < 3; k++) { const l = new THREE.Mesh(new THREE.ConeGeometry(1.1 - k * .28, 1.1, 6), leaf); l.position.y = 1.4 + k * .7; t.add(l); } }
+  else { const m = new THREE.Mesh(new THREE.DodecahedronGeometry(.6), stone); m.position.y = .3; t.add(m); }
+  t.scale.setScalar(s); scene.add(t);
+}
+
+// you
+const me = await pack.spawn(new URLSearchParams(location.search).get('trainer') || pick(pack.trainers)); scene.add(me.object);
+// twelve CC0mon, each from another energy
+const pals = [];
+for (const energy of [...pack.catalog.energies].sort(() => Math.random() - .5).slice(0, 12)) {
+  const p = await pack.spawn(pick(pack.find({ kind: 'cc0mon', energy }))); const a = Math.random() * 6.28, r = 3 + Math.random() * 11;
+  p.object.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); p.object.rotation.y = Math.random() * 6.28; p.wait = Math.random() * 3; p.goal = null; p.met = 0; scene.add(p.object); pals.push(p);
+}
+
+// controls: WASD or arrows, Shift to run. On a phone, drag anywhere
+const keys = new Set(); addEventListener('keydown', (e) => keys.add(e.code)); addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
+let touch = null; const view = renderer.domElement; view.onpointerdown = (e) => { touch = { x: e.clientX, y: e.clientY, dx: 0, dy: 0 }; view.setPointerCapture(e.pointerId); }; view.onpointermove = (e) => { if (touch) { touch.dx = e.clientX - touch.x; touch.dy = e.clientY - touch.y; } }; view.onpointerup = view.onpointercancel = () => { touch = null; };
+const on = (...k) => k.some((x) => keys.has(x)) ? 1 : 0, note = document.getElementById('note'); note.style.cssText = 'top:auto;bottom:22px;background:#0c0c14e0;padding:12px 14px;width:fit-content';
+const hint = 'Arrow keys or WASD to walk, Shift to run. On a phone, drag.'; note.textContent = hint;
+
+const turnTo = (o, a, k) => { const d = ((a - o.rotation.y + Math.PI) % 6.2832 + 6.2832) % 6.2832 - Math.PI; o.rotation.y += d * k; };
+function step(dt) {
+  let x = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), z = on('KeyS', 'ArrowDown') - on('KeyW', 'ArrowUp'), run = on('ShiftLeft', 'ShiftRight');
+  if (touch && Math.hypot(touch.dx, touch.dy) > 12) { x = touch.dx; z = touch.dy; run = Math.hypot(x, z) > 90; }
+  const len = Math.hypot(x, z); me.play(len ? (run ? 'run' : 'walk') : 'idle');
+  if (len) { const speed = me.speed(run ? 'run' : 'walk'); me.object.position.x = THREE.MathUtils.clamp(me.object.position.x + x / len * speed * dt, -SIZE, SIZE); me.object.position.z = THREE.MathUtils.clamp(me.object.position.z + z / len * speed * dt, -SIZE, SIZE); turnTo(me.object, Math.atan2(x, z), Math.min(1, dt * 12)); }
+  let near = null;
+  for (const p of pals) {
+    const o = p.object, d = o.position.distanceTo(me.object.position); p.met = Math.max(0, p.met - dt);
+    if (d < 2.4) { near = p; turnTo(o, Math.atan2(me.object.position.x - o.position.x, me.object.position.z - o.position.z), Math.min(1, dt * 6)); p.goal = null; if (!p.met) { p.met = 6; p.play('celebrate'); } else if (p.playing === 'walk') p.play('idle'); }
+    else if (p.goal) { const gx = p.goal.x - o.position.x, gz = p.goal.z - o.position.z, gl = Math.hypot(gx, gz); if (gl < .2) { p.goal = null; p.wait = 1 + Math.random() * 4; p.play('idle'); } else { p.play('walk'); turnTo(o, Math.atan2(gx, gz), Math.min(1, dt * 4)); const s = p.speed('walk') * dt; o.position.x += gx / gl * s; o.position.z += gz / gl * s; } }
+    else if ((p.wait -= dt) < 0 && p.playing === 'idle') p.goal = new THREE.Vector3(o.position.x + (Math.random() - .5) * 8, 0, o.position.z + (Math.random() - .5) * 8).clampScalar(-15, 15);
+    p.update(dt);
+  }
+  note.textContent = near ? `${near.info.name}, ${near.info.energy}` : hint;
+  me.update(dt); const m = me.object.position; camera.position.lerp(new THREE.Vector3(m.x, 3.4, m.z + 7), Math.min(1, dt * 4)); camera.lookAt(camera.position.x, .9, camera.position.z - 7); screen.render(scene, camera);
+}
+const fit = () => { screen.resize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 62 : 45; camera.updateProjectionMatrix(); }; addEventListener('resize', fit); fit(); camera.position.set(0, 3.4, 7);
+let last = performance.now(); renderer.setAnimationLoop((t) => { const dt = Math.min(.05, Math.max(0, (t - last) / 1000)); last = t; tickWobble(t / 1000); step(dt); });
+window.WANDER = { me, pals }; window.ok = 1;
+</script>
+</html>
