@@ -122,10 +122,12 @@ class Side {
 const you = new Side('You', 1), them = new Side('Rival', -1); const cast = new Set();
 const enter = (c) => { scene.add(c.object); cast.add(c); return c; }, leave = (c) => { if (c) { scene.remove(c.object); cast.delete(c); } };
 const when = (c, clip, event, or) => c.info.events?.[clip]?.[event] ?? (c.info.clips[clip] || 1) * or;   // the second at which a clip throws, lands ...
+/** Writes a name and tells the style sheet how long its longest word is, so a long name is drawn a little smaller instead of cut off. */
+const name = (e, t, whole) => { e.textContent = t; e.style.setProperty('--n', whole ? t.length : Math.max(...t.split(' ').map((w) => w.length))); return e; };
 const BIG = 1.22; const say = (t) => { $('say').textContent = t; };
 
 function teamFor(trainer) { const own = pack.find({ kind: 'cc0mon', energy: trainer.energy }).sort(() => Math.random() - .5).slice(0, 3); const rest = pack.cc0mon.filter((c) => !own.includes(c)).sort(() => Math.random() - .5).slice(0, 6 - own.length); return [...own, ...rest]; }
-function drawCard(side) { const f = side.out, c = side.card; if (!f) return; c.style.setProperty('--c', COLOR[f.info.energy]); c.querySelector('b').textContent = f.info.name; c.querySelector('i').textContent = f.info.energy;
+function drawCard(side) { const f = side.out, c = side.card; if (!f) return; c.style.setProperty('--c', COLOR[f.info.energy]); name(c.querySelector('b'), f.info.name); c.querySelector('i').textContent = f.info.energy; c.style.setProperty('--m', f.info.energy.length);
   const b = c.querySelector('span'); b.style.width = f.hp / f.max * 100 + '%'; b.style.background = f.hp / f.max > .5 ? 'var(--go)' : f.hp / f.max > .22 ? '#ffd24a' : 'var(--hot)';
   c.querySelector('.pips').innerHTML = side.team.map((m) => `<u class="${m.hp > 0 ? '' : 'out'}"></u>`).join('') + `<s>${'★'.repeat(f.charge)}${'☆'.repeat(3 - f.charge)}</s>`; }
 
@@ -167,7 +169,7 @@ function ask() { return new Promise((ok) => {
   const box = $('moves'), f = you.out, use = (m) => { box.innerHTML = ''; blip('tap'); ok(m); };
   const main = () => { box.className = ''; box.innerHTML = ''; const add = (name, small, on, run) => { const b = document.createElement('button'); b.innerHTML = `${name}<small>${small}</small>`; b.disabled = !on; b.style.setProperty('--c', COLOR[f.info.energy]); b.onclick = run; box.append(b); return b; };
     const weak = pack.matchup(f.info.energy, them.out.info.energy) > 1; add('Strike', weak ? 'hits hard!' : f.info.energy, true, () => use('strike')).focus({ preventScroll: true }); add('Special', f.charge >= 3 ? f.info.special : `needs ${3 - f.charge}★`, f.charge >= 3, () => use('special')); add('Brace', 'block, +2★', true, () => use('guard')); add('Swap', `${you.left.length - 1} waiting`, you.left.length > 1, swap); };
-  const swap = () => { blip('tap'); box.className = 'swap'; box.innerHTML = ''; you.team.forEach((m, i) => { const b = document.createElement('button'); b.innerHTML = `<img alt="" src="${thumb(m.info)}">${m.info.name}`; b.disabled = m.hp <= 0; b.style.setProperty('--c', COLOR[m.info.energy]); b.onclick = () => (m === f ? main() : use({ swap: m })); box.append(b); }); };
+  const swap = () => { blip('tap'); box.className = 'swap'; box.innerHTML = ''; you.team.forEach((m, i) => { const b = document.createElement('button'); b.innerHTML = `<img alt="" src="${thumb(m.info)}"><span></span>`; name(b.lastChild, m.info.name); b.disabled = m.hp <= 0; b.style.setProperty('--c', COLOR[m.info.energy]); b.onclick = () => (m === f ? main() : use({ swap: m })); box.append(b); }); };
   if (AUTO) return setTimeout(() => use(brain(you, them)), 0);
   view('wide'); main(); say(`What should ${f.info.name} do?`);
 }); }
@@ -200,7 +202,7 @@ $('again').onclick = async () => { blip('tap'); await fade(true); for (const s o
 // ---------- choosing a trainer ----------
 let first = 'Vigil'; try { first = pack.get(params.get('trainer') || first).id; } catch { /* unknown name: start with Vigil */ }
 const choice = { n: Math.max(0, pack.trainers.findIndex((t) => t.id === first || t.name === first)), info: null, body: null, team: [] };
-function tile(c, use) { const b = document.createElement('button'), i = document.createElement('img'), s = document.createElement('span'); i.alt = ''; i.loading = 'lazy'; i.width = i.height = 128; i.src = thumb(c); s.textContent = c.name; b.title = `${c.name}, ${c.energy}, ${c.rarity}`; b.style.setProperty('--c', COLOR[c.energy]); b.append(i, s); b.onclick = () => { blip('tap'); use(c); }; return b; }
+function tile(c, use) { const b = document.createElement('button'), i = document.createElement('img'), s = document.createElement('span'); i.alt = ''; i.loading = 'lazy'; i.width = i.height = 128; i.src = thumb(c); name(s, c.name); b.title = `${c.name}, ${c.energy}, ${c.rarity}`; b.style.setProperty('--c', COLOR[c.energy]); b.append(i, s); b.onclick = () => { blip('tap'); use(c); }; return b; }
 /** The full list, to pick a trainer or a team member from. */
 let fill = () => {};
 function list(kind, use, taken = []) {
@@ -211,13 +213,13 @@ $('only').append(...pack.catalog.energies.map((e) => new Option(e, e))); $('find
 $('all').onclick = () => { blip('tap'); list('trainer', (t) => choose(pack.trainers.indexOf(t) - choice.n)); };
 function drawTeam() { $('team').replaceChildren(...choice.team.map((c, i) => tile(c, () => list('cc0mon', (n) => { choice.team[i] = n; drawTeam(); }, choice.team)))); for (const c of choice.team) pack.spawn(c); }
 let asking = 0;
-async function choose(step) { choice.n = (choice.n + step + pack.trainers.length) % pack.trainers.length; const mine = ++asking, info = pack.trainers[choice.n]; $('whoName').textContent = info.name; $('whoEnergy').textContent = `#${String(info.number).padStart(3, '0')} ${info.energy}, ${info.rarity}`; $('bio').textContent = info.bio; document.documentElement.style.setProperty('--e', COLOR[info.energy]);
+async function choose(step) { choice.n = (choice.n + step + pack.trainers.length) % pack.trainers.length; const mine = ++asking, info = pack.trainers[choice.n]; name($('whoName'), info.name, true); name($('whoEnergy'), `#${String(info.number).padStart(3, '0')} ${info.energy}, ${info.rarity}`, true); $('bio').textContent = info.bio; document.documentElement.style.setProperty('--e', COLOR[info.energy]);
   const c = await pack.spawn(info); if (mine !== asking) return; leave(choice.body); choice.info = info; choice.body = enter(c); c.object.position.set(0, .12, 2.5); c.object.scale.setScalar(1.05); c.object.rotation.y = 0; rimYou.color.set(COLOR[info.energy]); if (step || c.info !== choice.last) c.play('special'); choice.last = info; choice.team = teamFor(info); drawTeam(); }
 $('prev').onclick = () => { blip('tap'); choose(-1); }; $('next').onclick = () => { blip('tap'); choose(1); }; $('shuffle').onclick = () => { blip('tap'); choice.team = teamFor(choice.info); drawTeam(); };
 $('start').onclick = () => { if (busy) return; busy = true; play().finally(() => { busy = false; }); }; let busy = false;
 
 // ---------- the loop ----------
-function resize() { screen.lines = Math.round(270 * Math.max(1, innerHeight / innerWidth) ** .7); screen.resize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? Math.min(74, 40 / camera.aspect ** .85) : 40; const choosing = !$('pick').hidden || !$('list').hidden, side = choosing && innerHeight <= 520 && camera.aspect > 1 ? .27 : 0; const up = choosing ? (camera.aspect < .8 ? .17 : side ? .03 : .1) : innerHeight < 720 && camera.aspect < .8 ? .12 : innerHeight < 520 ? .06 : 0; if (up) camera.setViewOffset(innerWidth, innerHeight, innerWidth * side, innerHeight * up, innerWidth, innerHeight); else camera.clearViewOffset(); camera.updateProjectionMatrix(); } addEventListener('resize', resize); resize();
+function resize() { screen.lines = Math.round(270 * Math.max(1, innerHeight / innerWidth) ** .7); screen.resize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; const tiny = camera.aspect < .8 && innerHeight <= 500; camera.fov = camera.aspect < 1 ? Math.min(74, 40 / camera.aspect ** .85) + (tiny ? 7 : 0) : 40; const choosing = !$('pick').hidden || !$('list').hidden, side = choosing && innerHeight <= 520 && camera.aspect > 1 ? .27 : 0; const up = choosing ? (tiny ? .2 : camera.aspect < .8 ? .17 : side ? .03 : .1) : tiny ? .19 : innerHeight < 720 && camera.aspect < .8 ? .12 : innerHeight < 520 ? .06 : 0; if (up) camera.setViewOffset(innerWidth, innerHeight, innerWidth * side, innerHeight * up, innerWidth, innerHeight); else camera.clearViewOffset(); camera.updateProjectionMatrix(); } addEventListener('resize', resize); resize();
 const off = new THREE.Vector3(); let flash = 0;
 function step(dt) {
   now += dt; tickWobble(now); for (const c of cast) c.update(dt);
